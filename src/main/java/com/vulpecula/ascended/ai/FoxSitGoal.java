@@ -44,5 +44,7 @@ public final class FoxSitGoal extends Goal {
     @Override
     public void tick() {
         fox.getNavigation().stop();
+        // Vanilla fox AI can update its sitting flag, so keep the commanded pose active.
+        fox.setSitting(true);
     }
 }
