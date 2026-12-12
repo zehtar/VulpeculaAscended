@@ -32,7 +32,7 @@ public final class ModItems {
 
     private static void addToCreativeTab(final BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(FOX_WHISTLE);
+            event.accept(FOX_WHISTLE.get());
         }
     }
 }
