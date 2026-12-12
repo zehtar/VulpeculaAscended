@@ -165,6 +165,7 @@ public final class FoxEventHandler {
                 || item == Items.COOKED_PORKCHOP
                 || item == Items.MUTTON
                 || item == Items.COOKED_MUTTON
+                || item == Items.COD
                 || item == Items.COOKED_COD
                 || item == Items.SALMON
                 || item == Items.COOKED_SALMON;
