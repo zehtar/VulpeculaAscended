@@ -1,6 +1,6 @@
 # Vulpecula Ascended
 
-A NeoForge mod for Minecraft 1.21.1 focused on making foxes reliable companions without replacing their natural vanilla behavior.
+A NeoForge mod for Minecraft 1.21.1 that adds tameable fox companions while retaining the vanilla fox entity and its natural AI.
 
 ## Development environment
 
@@ -9,24 +9,39 @@ A NeoForge mod for Minecraft 1.21.1 focused on making foxes reliable companions 
 - Java: 21
 - Mod ID: `vulpecula_ascended`
 
-## Current status
+## Implemented
 
-The repository currently contains the initial mod skeleton. It registers the mod entry point and logs common setup and server startup events. No fox mechanics have been implemented yet.
+- Wild fox taming through feeding and gradual familiarity.
+- Persistent owner data stored on the vanilla fox entity.
+- Owner-only companion commands: FOLLOW, SIT, and ROAM.
+- A craftable Fox Whistle that calls the owner's foxes within 32 blocks and switches them to FOLLOW.
+- Safe-position teleport attempts when a following fox falls more than 24 blocks behind.
+- Additional AI goals are registered without removing vanilla fox goals.
+
+## Controls and items
+
+- Right-click a tamed fox with an empty hand to cycle FOLLOW -> SIT -> ROAM.
+- Craft the Fox Whistle with one iron ingot, one copper ingot, and one string.
+- Use the whistle to call owned foxes in the same dimension within 32 blocks.
+
+## Testing notes
+
+The companion goals deliberately yield to sleeping, panic, fire, water, breeding, and combat states. Actual interaction with the full vanilla AI still needs in-game testing, especially berry gathering, item pickup, hunting, sleeping, and pathfinding around obstacles.
 
 ## Build
 
 On Windows:
 
 ```powershell
-.\gradlew.bat build
+.\\gradlew.bat build
 ```
 
 ## Run the development client
 
 ```powershell
-.\gradlew.bat runClient
+.\\gradlew.bat runClient
 ```
 
 ## Design direction
 
-The implementation will build on vanilla fox behavior wherever practical. Taming, ownership, commands, variants, breeding, and companion interactions will be added in small, independently testable stages. Server-side game state will remain authoritative; client-side code will be reserved for presentation.
+The mod extends the vanilla fox rather than replacing it with a separate pet entity. Server-side game state remains authoritative; client-side code is reserved for presentation.
