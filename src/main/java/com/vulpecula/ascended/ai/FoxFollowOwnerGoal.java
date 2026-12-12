@@ -14,9 +14,8 @@ import java.util.UUID;
  * Makes a tamed fox follow its owner while preserving its vanilla AI.
  */
 public final class FoxFollowOwnerGoal extends Goal {
-    private static final double OWNER_CONTROL_DISTANCE = 16.0D;
+    private static final double OWNER_CONTROL_DISTANCE = 32.0D;
     private static final double STOP_DISTANCE = 2.5D;
-    private static final double MAX_FOLLOW_DISTANCE = 64.0D;
     private static final double SPEED = 1.15D;
     private static final int PATH_REFRESH_TICKS = 10;
 
@@ -34,14 +33,14 @@ public final class FoxFollowOwnerGoal extends Goal {
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
         if (!data.isTamed() || data.behavior() != FoxBehavior.FOLLOW
                 || fox.isSleeping() || fox.isInLove()
-                || fox.isPanicking() || fox.getTarget() != null) {
+                || fox.isPanicking() || fox.getTarget() != null
+                || fox.isInWaterOrBubble() || fox.isOnFire()) {
             return false;
         }
 
         ServerPlayer candidate = findOwner(data.ownerUuid());
-        // Keep this goal active near the owner too: otherwise vanilla fox AI can
-        // start avoiding the player immediately after the fox is tamed.
-        if (candidate == null || fox.distanceToSqr(candidate) > OWNER_CONTROL_DISTANCE * OWNER_CONTROL_DISTANCE) {
+        if (candidate == null || fox.distanceToSqr(candidate)
+                > OWNER_CONTROL_DISTANCE * OWNER_CONTROL_DISTANCE) {
             return false;
         }
 
@@ -56,12 +55,9 @@ public final class FoxFollowOwnerGoal extends Goal {
         }
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
-        return data.isTamed()
-                && data.behavior() == FoxBehavior.FOLLOW
-                && !fox.isSleeping()
-                && !fox.isInLove()
-                && !fox.isPanicking()
-                && fox.getTarget() == null
+        return data.isTamed() && data.behavior() == FoxBehavior.FOLLOW
+                && !fox.isSleeping() && !fox.isInLove() && !fox.isPanicking()
+                && fox.getTarget() == null && !fox.isInWaterOrBubble() && !fox.isOnFire()
                 && fox.distanceToSqr(owner) <= OWNER_CONTROL_DISTANCE * OWNER_CONTROL_DISTANCE;
     }
 
@@ -95,8 +91,8 @@ public final class FoxFollowOwnerGoal extends Goal {
 
     private ServerPlayer findOwner(final String ownerUuid) {
         try {
-            UUID uuid = UUID.fromString(ownerUuid);
-            ServerPlayer candidate = fox.level().getServer().getPlayerList().getPlayer(uuid);
+            ServerPlayer candidate = fox.level().getServer().getPlayerList()
+                    .getPlayer(UUID.fromString(ownerUuid));
             return candidate != null && candidate.level() == fox.level() ? candidate : null;
         } catch (IllegalArgumentException exception) {
             return null;
