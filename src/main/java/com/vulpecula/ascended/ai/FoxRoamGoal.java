@@ -23,6 +23,7 @@ public final class FoxRoamGoal extends Goal {
     private final Fox fox;
     private ServerPlayer owner;
     private int repathDelay;
+    private int roamCooldown;
 
     public FoxRoamGoal(final Fox fox) {
         this.fox = fox;
@@ -31,6 +32,11 @@ public final class FoxRoamGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (roamCooldown > 0) {
+            roamCooldown--;
+            return false;
+        }
+
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
         if (!data.isTamed() || data.behavior() != FoxBehavior.ROAM
                 || fox.isSleeping() || fox.isInLove() || fox.isPanicking()
@@ -80,6 +86,7 @@ public final class FoxRoamGoal extends Goal {
     public void stop() {
         fox.getNavigation().stop();
         owner = null;
+        roamCooldown = 60 + fox.getRandom().nextInt(60);
     }
 
     @Override
