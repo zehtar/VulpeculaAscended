@@ -16,7 +16,7 @@ import java.util.UUID;
 public final class FoxFollowOwnerGoal extends Goal {
     private static final double START_DISTANCE = 4.0D;
     private static final double STOP_DISTANCE = 2.5D;
-    private static final double MAX_FOLLOW_DISTANCE = 24.0D;
+    private static final double MAX_FOLLOW_DISTANCE = 64.0D;
     private static final double SPEED = 1.15D;
     private static final int PATH_REFRESH_TICKS = 10;
 
@@ -33,7 +33,7 @@ public final class FoxFollowOwnerGoal extends Goal {
     public boolean canUse() {
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
         if (!data.isTamed() || data.behavior() != FoxBehavior.FOLLOW
-                || fox.isSleeping() || fox.isSitting() || fox.isInLove()
+                || fox.isSleeping() || fox.isInLove()
                 || fox.isPanicking() || fox.getTarget() != null) {
             return false;
         }
@@ -57,7 +57,6 @@ public final class FoxFollowOwnerGoal extends Goal {
         return data.isTamed()
                 && data.behavior() == FoxBehavior.FOLLOW
                 && !fox.isSleeping()
-                && !fox.isSitting()
                 && !fox.isInLove()
                 && !fox.isPanicking()
                 && fox.getTarget() == null
