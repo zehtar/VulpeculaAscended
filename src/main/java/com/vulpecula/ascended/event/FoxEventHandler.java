@@ -42,7 +42,7 @@ public final class FoxEventHandler {
 
         if (FOXES_WITH_GOALS.add(fox)) {
             // Custom goals are additive; vanilla goals are not removed.
-            fox.goalSelector.addGoal(1, new FoxSitGoal(fox));
+            fox.goalSelector.addGoal(0, new FoxSitGoal(fox));
             fox.goalSelector.addGoal(2, new FoxFollowOwnerGoal(fox));
             fox.goalSelector.addGoal(2, new FoxTrustGoal(fox));
         }
@@ -151,6 +151,13 @@ public final class FoxEventHandler {
                 ? FoxBehavior.FOLLOW
                 : FoxBehavior.SIT;
         fox.setData(ModAttachments.FOX_DATA, data.withBehavior(nextBehavior));
+        fox.getNavigation().stop();
+        VulpeculaAscended.LOGGER.info(
+                "Fox command: fox={}, previous={}, next={}",
+                fox.getUUID(),
+                data.behavior(),
+                nextBehavior
+        );
 
         if (nextBehavior == FoxBehavior.SIT) {
             player.displayClientMessage(Component.literal("Fox: stay."), true);
