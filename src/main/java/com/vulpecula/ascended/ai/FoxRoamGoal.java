@@ -73,7 +73,7 @@ public final class FoxRoamGoal extends Goal {
 
     @Override
     public void start() {
-        repathDelay = 40 + fox.getRandom().nextInt(40);
+        repathDelay = 0;
     }
 
     @Override
