@@ -2,19 +2,28 @@ package com.vulpecula.ascended.event;
 
 import com.vulpecula.ascended.VulpeculaAscended;
 import com.vulpecula.ascended.ai.FoxFollowOwnerGoal;
+import com.vulpecula.ascended.ai.FoxRoamGoal;
 import com.vulpecula.ascended.ai.FoxSitGoal;
 import com.vulpecula.ascended.ai.FoxTrustConstants;
 import com.vulpecula.ascended.ai.FoxTrustGoal;
 import com.vulpecula.ascended.data.FoxBehavior;
 import com.vulpecula.ascended.data.FoxData;
 import com.vulpecula.ascended.data.ModAttachments;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
@@ -25,10 +34,11 @@ import java.util.WeakHashMap;
 import java.util.UUID;
 
 /**
- * Handles initialization, taming, and basic companion commands for vanilla foxes.
+ * Handles initialization, taming, and companion commands for vanilla foxes.
  */
 public final class FoxEventHandler {
     private static final double TAMING_RANGE = 16.0D;
+    private static final double TELEPORT_DISTANCE = 24.0D;
     private static final Set<Fox> FOXES_WITH_GOALS =
             Collections.newSetFromMap(new WeakHashMap<>());
 
@@ -41,26 +51,23 @@ public final class FoxEventHandler {
         }
 
         if (FOXES_WITH_GOALS.add(fox)) {
-            // Custom goals are additive; vanilla goals are not removed.
+            // Add companion goals without removing vanilla fox goals.
             fox.goalSelector.addGoal(0, new FoxSitGoal(fox));
             fox.goalSelector.addGoal(2, new FoxFollowOwnerGoal(fox));
+            fox.goalSelector.addGoal(2, new FoxRoamGoal(fox));
             fox.goalSelector.addGoal(2, new FoxTrustGoal(fox));
         }
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
         VulpeculaAscended.LOGGER.debug(
                 "Fox attachment ready: uuid={}, tamed={}, behavior={}",
-                fox.getUUID(),
-                data.isTamed(),
-                data.behavior()
+                fox.getUUID(), data.isTamed(), data.behavior()
         );
     }
 
     public static void onFoxInteract(final PlayerInteractEvent.EntityInteract event) {
-        // EntityInteract is fired once for each hand. Process only the main hand,
-        // otherwise one click toggles FOLLOW -> SIT -> FOLLOW in the same tick.
         if (event.getLevel().isClientSide()
-                || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || event.getHand() != InteractionHand.MAIN_HAND
                 || !(event.getTarget() instanceof Fox fox)) {
             return;
         }
@@ -70,16 +77,11 @@ public final class FoxEventHandler {
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
 
         if (data.isTamed()) {
-            // Prevent vanilla feeding from putting a companion into love mode.
-            // Food is reserved for taming wild foxes for now.
             if (isTamingFood(heldItem)) {
                 event.setCanceled(true);
                 event.setCancellationResult(InteractionResult.SUCCESS);
                 if (player.getUUID().toString().equals(data.ownerUuid())) {
-                    player.displayClientMessage(
-                            Component.literal("Your fox is already tamed."),
-                            true
-                    );
+                    player.displayClientMessage(Component.literal("Your fox is already tamed."), true);
                 }
                 return;
             }
@@ -98,15 +100,13 @@ public final class FoxEventHandler {
         String playerUuid = player.getUUID().toString();
         if (data.hasTamingPlayer() && !playerUuid.equals(data.tamingPlayerUuid())) {
             player.displayClientMessage(
-                    Component.literal("This fox is already getting used to another player."),
-                    true
+                    Component.literal("This fox is already getting used to another player."), true
             );
             return;
         }
 
         int required = data.requiredTamingProgress() > 0
-                ? data.requiredTamingProgress()
-                : 2 + fox.getRandom().nextInt(9);
+                ? data.requiredTamingProgress() : 2 + fox.getRandom().nextInt(9);
         int progress = data.tamingProgress() + 1;
 
         if (!player.getAbilities().instabuild) {
@@ -116,11 +116,7 @@ public final class FoxEventHandler {
         if (progress >= required) {
             fox.setData(ModAttachments.FOX_DATA, data.withOwner(playerUuid));
             player.displayClientMessage(Component.literal("The fox trusts you now."), true);
-            VulpeculaAscended.LOGGER.info(
-                    "Fox tamed: fox={}, owner={}",
-                    fox.getUUID(),
-                    playerUuid
-            );
+            VulpeculaAscended.LOGGER.info("Fox tamed: fox={}, owner={}", fox.getUUID(), playerUuid);
             return;
         }
 
@@ -142,32 +138,29 @@ public final class FoxEventHandler {
             return;
         }
 
-        VulpeculaAscended.LOGGER.debug(
-                "Tamed fox interaction: fox={}, hand={}",
-                fox.getUUID(),
-                event.getHand()
-        );
-
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
 
-        FoxBehavior nextBehavior = data.behavior() == FoxBehavior.SIT
-                ? FoxBehavior.FOLLOW
-                : FoxBehavior.SIT;
+        FoxBehavior nextBehavior = switch (data.behavior()) {
+            case FOLLOW -> FoxBehavior.SIT;
+            case SIT -> FoxBehavior.ROAM;
+            case ROAM, WILD -> FoxBehavior.FOLLOW;
+        };
         fox.setData(ModAttachments.FOX_DATA, data.withBehavior(nextBehavior));
         fox.getNavigation().stop();
+        fox.setSitting(false);
+
+        String message = switch (nextBehavior) {
+            case FOLLOW -> "Fox: follow me.";
+            case SIT -> "Fox: stay.";
+            case ROAM -> "Fox: roam nearby.";
+            case WILD -> "Fox: follow me.";
+        };
+        player.displayClientMessage(Component.literal(message), true);
         VulpeculaAscended.LOGGER.info(
                 "Fox command: fox={}, previous={}, next={}",
-                fox.getUUID(),
-                data.behavior(),
-                nextBehavior
+                fox.getUUID(), data.behavior(), nextBehavior
         );
-
-        if (nextBehavior == FoxBehavior.SIT) {
-            player.displayClientMessage(Component.literal("Fox: stay."), true);
-        } else {
-            player.displayClientMessage(Component.literal("Fox: follow me."), true);
-        }
     }
 
     public static void onEntityTick(final EntityTickEvent.Post event) {
@@ -176,7 +169,12 @@ public final class FoxEventHandler {
         }
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
-        if (!data.hasTamingPlayer() || data.isTamed()) {
+        if (data.isTamed()) {
+            tryTeleportToOwner(fox, data);
+            return;
+        }
+
+        if (!data.hasTamingPlayer()) {
             return;
         }
 
@@ -189,8 +187,7 @@ public final class FoxEventHandler {
         }
 
         ServerPlayer player = fox.level().getServer().getPlayerList().getPlayer(playerUuid);
-        if (player == null
-                || player.level() != fox.level()
+        if (player == null || player.level() != fox.level()
                 || player.distanceToSqr(fox) > TAMING_RANGE * TAMING_RANGE) {
             fox.setData(ModAttachments.FOX_DATA, data.resetTaming());
             VulpeculaAscended.LOGGER.debug("Fox taming progress reset: fox={}", fox.getUUID());
@@ -198,10 +195,57 @@ public final class FoxEventHandler {
         }
 
         if (data.familiarityTicks() < FoxTrustConstants.REQUIRED_FAMILIARITY_TICKS) {
-            fox.setData(
-                    ModAttachments.FOX_DATA,
-                    data.withFamiliarityTicks(data.familiarityTicks() + 1)
+            fox.setData(ModAttachments.FOX_DATA,
+                    data.withFamiliarityTicks(data.familiarityTicks() + 1));
+        }
+    }
+
+    private static void tryTeleportToOwner(final Fox fox, final FoxData data) {
+        if (data.behavior() != FoxBehavior.FOLLOW
+                || fox.isSleeping() || fox.isInLove() || fox.isPanicking()
+                || fox.isInWaterOrBubble() || fox.isOnFire() || fox.getTarget() != null) {
+            return;
+        }
+
+        ServerPlayer owner;
+        try {
+            owner = fox.level().getServer().getPlayerList()
+                    .getPlayer(UUID.fromString(data.ownerUuid()));
+        } catch (IllegalArgumentException exception) {
+            return;
+        }
+
+        if (owner == null || owner.level() != fox.level()
+                || fox.distanceToSqr(owner) < TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
+            return;
+        }
+
+        for (int attempt = 0; attempt < 10; attempt++) {
+            BlockPos candidate = owner.blockPosition().offset(
+                    fox.getRandom().nextInt(7) - 3,
+                    0,
+                    fox.getRandom().nextInt(7) - 3
             );
+            BlockPos landing = fox.level().getHeightmapPos(
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, candidate
+            );
+            BlockState feet = fox.level().getBlockState(landing);
+            BlockState floor = fox.level().getBlockState(landing.below());
+
+            if (!feet.getFluidState().isEmpty()
+                    || !floor.isFaceSturdy(fox.level(), landing.below(), Direction.UP)
+                    || feet.isBurning(fox.level(), landing)) {
+                continue;
+            }
+
+            if (fox.randomTeleport(landing.getX() + 0.5D, landing.getY(),
+                    landing.getZ() + 0.5D, true)) {
+                fox.getNavigation().stop();
+                VulpeculaAscended.LOGGER.debug(
+                        "Fox teleported to owner: fox={}, owner={}", fox.getUUID(), owner.getUUID()
+                );
+                return;
+            }
         }
     }
 
@@ -211,21 +255,13 @@ public final class FoxEventHandler {
         }
 
         Item item = stack.getItem();
-        return item == Items.SWEET_BERRIES
-                || item == Items.GLOW_BERRIES
-                || item == Items.CHICKEN
-                || item == Items.COOKED_CHICKEN
-                || item == Items.RABBIT
-                || item == Items.COOKED_RABBIT
-                || item == Items.BEEF
-                || item == Items.COOKED_BEEF
-                || item == Items.PORKCHOP
-                || item == Items.COOKED_PORKCHOP
-                || item == Items.MUTTON
-                || item == Items.COOKED_MUTTON
-                || item == Items.COD
-                || item == Items.COOKED_COD
-                || item == Items.SALMON
-                || item == Items.COOKED_SALMON;
+        return item == Items.SWEET_BERRIES || item == Items.GLOW_BERRIES
+                || item == Items.CHICKEN || item == Items.COOKED_CHICKEN
+                || item == Items.RABBIT || item == Items.COOKED_RABBIT
+                || item == Items.BEEF || item == Items.COOKED_BEEF
+                || item == Items.PORKCHOP || item == Items.COOKED_PORKCHOP
+                || item == Items.MUTTON || item == Items.COOKED_MUTTON
+                || item == Items.COD || item == Items.COOKED_COD
+                || item == Items.SALMON || item == Items.COOKED_SALMON;
     }
 }
