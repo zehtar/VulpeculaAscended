@@ -23,6 +23,8 @@ public final class VulpeculaAscended {
         modEventBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener(FoxEventHandler::onEntityJoinLevel);
+        NeoForge.EVENT_BUS.addListener(FoxEventHandler::onFoxInteract);
+        NeoForge.EVENT_BUS.addListener(FoxEventHandler::onEntityTick);
 
         ModAttachments.register(modEventBus);
 

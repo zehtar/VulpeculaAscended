@@ -7,30 +7,40 @@ import java.util.Optional;
 
 /**
  * Persistent mod data attached to a vanilla fox.
- *
- * @param ownerUuid UUID of the player who tamed this fox, or null while wild.
- * @param tamingProgress Current taming progress.
- * @param behavior Companion command state.
  */
-public record FoxData(String ownerUuid, int tamingProgress, FoxBehavior behavior) {
-    public static final FoxData EMPTY = new FoxData(null, 0, FoxBehavior.WILD);
+public record FoxData(
+        String ownerUuid,
+        String tamingPlayerUuid,
+        int tamingProgress,
+        int requiredTamingProgress,
+        FoxBehavior behavior
+) {
+    public static final FoxData EMPTY = new FoxData(null, null, 0, 0, FoxBehavior.WILD);
 
     public static final Codec<FoxData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.STRING.optionalFieldOf("owner_uuid")
                     .forGetter(data -> Optional.ofNullable(data.ownerUuid())),
+            Codec.STRING.optionalFieldOf("taming_player_uuid")
+                    .forGetter(data -> Optional.ofNullable(data.tamingPlayerUuid())),
             Codec.INT.optionalFieldOf("taming_progress", 0)
                     .forGetter(FoxData::tamingProgress),
+            Codec.INT.optionalFieldOf("required_taming_progress", 0)
+                    .forGetter(FoxData::requiredTamingProgress),
             FoxBehavior.CODEC.optionalFieldOf("behavior", FoxBehavior.WILD)
                     .forGetter(FoxData::behavior)
-    ).apply(instance, (owner, progress, behavior) ->
-            new FoxData(owner.orElse(null), progress, behavior)));
+    ).apply(instance, (owner, player, progress, required, behavior) ->
+            new FoxData(owner.orElse(null), player.orElse(null), progress, required, behavior)));
 
     public FoxData {
         if (ownerUuid != null && ownerUuid.isBlank()) {
             ownerUuid = null;
         }
+        if (tamingPlayerUuid != null && tamingPlayerUuid.isBlank()) {
+            tamingPlayerUuid = null;
+        }
 
         tamingProgress = Math.max(0, tamingProgress);
+        requiredTamingProgress = Math.max(0, requiredTamingProgress);
         behavior = behavior == null ? FoxBehavior.WILD : behavior;
     }
 
@@ -38,15 +48,23 @@ public record FoxData(String ownerUuid, int tamingProgress, FoxBehavior behavior
         return ownerUuid != null;
     }
 
-    public FoxData withOwner(final String newOwnerUuid) {
-        return new FoxData(newOwnerUuid, tamingProgress, FoxBehavior.FOLLOW);
+    public boolean hasTamingPlayer() {
+        return tamingPlayerUuid != null;
     }
 
-    public FoxData withTamingProgress(final int newProgress) {
-        return new FoxData(ownerUuid, newProgress, behavior);
+    public FoxData withTamingAttempt(final String playerUuid, final int progress, final int required) {
+        return new FoxData(ownerUuid, playerUuid, progress, required, behavior);
+    }
+
+    public FoxData resetTaming() {
+        return new FoxData(ownerUuid, null, 0, 0, behavior);
+    }
+
+    public FoxData withOwner(final String newOwnerUuid) {
+        return new FoxData(newOwnerUuid, null, 0, 0, FoxBehavior.FOLLOW);
     }
 
     public FoxData withBehavior(final FoxBehavior newBehavior) {
-        return new FoxData(ownerUuid, tamingProgress, newBehavior);
+        return new FoxData(ownerUuid, tamingPlayerUuid, tamingProgress, requiredTamingProgress, newBehavior);
     }
 }
