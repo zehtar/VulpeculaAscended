@@ -11,13 +11,10 @@ import com.vulpecula.ascended.data.FoxData;
 import com.vulpecula.ascended.data.ModAttachments;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.Fox;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,6 +27,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 import java.util.Collections;
 import java.util.Set;
+import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.UUID;
 
@@ -41,6 +39,7 @@ public final class FoxEventHandler {
     private static final double TELEPORT_DISTANCE = 24.0D;
     private static final Set<Fox> FOXES_WITH_GOALS =
             Collections.newSetFromMap(new WeakHashMap<>());
+    private static final Map<Fox, Integer> TELEPORT_COOLDOWNS = new WeakHashMap<>();
 
     private FoxEventHandler() {
     }
@@ -201,6 +200,12 @@ public final class FoxEventHandler {
     }
 
     private static void tryTeleportToOwner(final Fox fox, final FoxData data) {
+        int cooldown = TELEPORT_COOLDOWNS.getOrDefault(fox, 0);
+        if (cooldown > 0) {
+            TELEPORT_COOLDOWNS.put(fox, cooldown - 1);
+            return;
+        }
+
         if (data.behavior() != FoxBehavior.FOLLOW
                 || fox.isSleeping() || fox.isInLove() || fox.isPanicking()
                 || fox.isInWaterOrBubble() || fox.isOnFire() || fox.getTarget() != null) {
@@ -217,9 +222,11 @@ public final class FoxEventHandler {
 
         if (owner == null || owner.level() != fox.level()
                 || fox.distanceToSqr(owner) < TELEPORT_DISTANCE * TELEPORT_DISTANCE) {
+            TELEPORT_COOLDOWNS.remove(fox);
             return;
         }
 
+        TELEPORT_COOLDOWNS.put(fox, 40);
         for (int attempt = 0; attempt < 10; attempt++) {
             BlockPos candidate = owner.blockPosition().offset(
                     fox.getRandom().nextInt(7) - 3,
@@ -241,6 +248,7 @@ public final class FoxEventHandler {
             if (fox.randomTeleport(landing.getX() + 0.5D, landing.getY(),
                     landing.getZ() + 0.5D, true)) {
                 fox.getNavigation().stop();
+                TELEPORT_COOLDOWNS.remove(fox);
                 VulpeculaAscended.LOGGER.debug(
                         "Fox teleported to owner: fox={}, owner={}", fox.getUUID(), owner.getUUID()
                 );
