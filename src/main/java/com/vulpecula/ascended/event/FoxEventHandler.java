@@ -1,8 +1,11 @@
 package com.vulpecula.ascended.event;
 
 import com.vulpecula.ascended.VulpeculaAscended;
-import com.vulpecula.ascended.ai.FoxTrustGoal;
+import com.vulpecula.ascended.ai.FoxFollowOwnerGoal;
+import com.vulpecula.ascended.ai.FoxSitGoal;
 import com.vulpecula.ascended.ai.FoxTrustConstants;
+import com.vulpecula.ascended.ai.FoxTrustGoal;
+import com.vulpecula.ascended.data.FoxBehavior;
 import com.vulpecula.ascended.data.FoxData;
 import com.vulpecula.ascended.data.ModAttachments;
 import net.minecraft.network.chat.Component;
@@ -22,28 +25,25 @@ import java.util.WeakHashMap;
 import java.util.UUID;
 
 /**
- * Handles initialization and taming interactions for vanilla foxes.
+ * Handles initialization, taming, and basic companion commands for vanilla foxes.
  */
 public final class FoxEventHandler {
     private static final double TAMING_RANGE = 16.0D;
-    private static final Set<Fox> FOXES_WITH_TRUST_GOAL =
+    private static final Set<Fox> FOXES_WITH_GOALS =
             Collections.newSetFromMap(new WeakHashMap<>());
 
     private FoxEventHandler() {
     }
 
     public static void onEntityJoinLevel(final EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide()) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof Fox fox)) {
             return;
         }
 
-        if (!(event.getEntity() instanceof Fox fox)) {
-            return;
-        }
-
-        if (FOXES_WITH_TRUST_GOAL.add(fox)) {
-            // Priority 2 takes precedence over the vanilla player-avoidance goal (priority 4).
-            // Panic and breeding conditions are checked by the custom goal itself.
+        if (FOXES_WITH_GOALS.add(fox)) {
+            // Custom goals are additive; vanilla goals are not removed.
+            fox.goalSelector.addGoal(1, new FoxSitGoal(fox));
+            fox.goalSelector.addGoal(2, new FoxFollowOwnerGoal(fox));
             fox.goalSelector.addGoal(2, new FoxTrustGoal(fox));
         }
 
@@ -63,13 +63,14 @@ public final class FoxEventHandler {
 
         ServerPlayer player = (ServerPlayer) event.getEntity();
         ItemStack heldItem = player.getItemInHand(event.getHand());
+        FoxData data = fox.getData(ModAttachments.FOX_DATA);
 
-        if (!isTamingFood(heldItem)) {
+        if (data.isTamed()) {
+            handleTamedFoxInteraction(event, fox, player, heldItem, data);
             return;
         }
 
-        FoxData data = fox.getData(ModAttachments.FOX_DATA);
-        if (data.isTamed()) {
+        if (!isTamingFood(heldItem)) {
             return;
         }
 
@@ -110,6 +111,32 @@ public final class FoxEventHandler {
                 Component.literal("The fox is getting used to you... (" + progress + "/" + required + ")"),
                 true
         );
+    }
+
+    private static void handleTamedFoxInteraction(
+            final PlayerInteractEvent.EntityInteract event,
+            final Fox fox,
+            final ServerPlayer player,
+            final ItemStack heldItem,
+            final FoxData data
+    ) {
+        if (!player.getUUID().toString().equals(data.ownerUuid()) || !heldItem.isEmpty()) {
+            return;
+        }
+
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+
+        FoxBehavior nextBehavior = data.behavior() == FoxBehavior.SIT
+                ? FoxBehavior.FOLLOW
+                : FoxBehavior.SIT;
+        fox.setData(ModAttachments.FOX_DATA, data.withBehavior(nextBehavior));
+
+        if (nextBehavior == FoxBehavior.SIT) {
+            player.displayClientMessage(Component.literal("Fox: stay."), true);
+        } else {
+            player.displayClientMessage(Component.literal("Fox: follow me."), true);
+        }
     }
 
     public static void onEntityTick(final EntityTickEvent.Post event) {
