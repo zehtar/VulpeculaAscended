@@ -57,7 +57,11 @@ public final class FoxEventHandler {
     }
 
     public static void onFoxInteract(final PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof Fox fox)) {
+        // EntityInteract is fired once for each hand. Process only the main hand,
+        // otherwise one click toggles FOLLOW -> SIT -> FOLLOW in the same tick.
+        if (event.getLevel().isClientSide()
+                || event.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND
+                || !(event.getTarget() instanceof Fox fox)) {
             return;
         }
 
