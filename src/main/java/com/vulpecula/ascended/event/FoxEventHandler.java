@@ -66,6 +66,20 @@ public final class FoxEventHandler {
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
 
         if (data.isTamed()) {
+            // Prevent vanilla feeding from putting a companion into love mode.
+            // Food is reserved for taming wild foxes for now.
+            if (isTamingFood(heldItem)) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.SUCCESS);
+                if (player.getUUID().toString().equals(data.ownerUuid())) {
+                    player.displayClientMessage(
+                            Component.literal("Your fox is already tamed."),
+                            true
+                    );
+                }
+                return;
+            }
+
             handleTamedFoxInteraction(event, fox, player, heldItem, data);
             return;
         }
@@ -123,6 +137,12 @@ public final class FoxEventHandler {
         if (!player.getUUID().toString().equals(data.ownerUuid()) || !heldItem.isEmpty()) {
             return;
         }
+
+        VulpeculaAscended.LOGGER.debug(
+                "Tamed fox interaction: fox={}, hand={}",
+                fox.getUUID(),
+                event.getHand()
+        );
 
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
