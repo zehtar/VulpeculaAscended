@@ -25,6 +25,8 @@ public final class FoxSitGoal extends Goal {
         return data.isTamed()
                 && data.behavior() == FoxBehavior.SIT
                 && !fox.isPanicking()
+                && !fox.isInLove()
+                && fox.getTarget() == null
                 && !fox.isInWaterOrBubble()
                 && !fox.isOnFire()
                 && !fox.isSleeping();
