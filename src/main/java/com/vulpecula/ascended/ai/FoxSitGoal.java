@@ -22,7 +22,12 @@ public final class FoxSitGoal extends Goal {
     @Override
     public boolean canUse() {
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
-        return data.isTamed() && data.behavior() == FoxBehavior.SIT;
+        return data.isTamed()
+                && data.behavior() == FoxBehavior.SIT
+                && !fox.isPanicking()
+                && !fox.isInWaterOrBubble()
+                && !fox.isOnFire()
+                && !fox.isSleeping();
     }
 
     @Override
