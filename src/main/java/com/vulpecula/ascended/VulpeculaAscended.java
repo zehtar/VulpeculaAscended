@@ -3,6 +3,7 @@ package com.vulpecula.ascended;
 import com.mojang.logging.LogUtils;
 import com.vulpecula.ascended.data.ModAttachments;
 import com.vulpecula.ascended.event.FoxEventHandler;
+import com.vulpecula.ascended.item.ModItems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -27,6 +28,7 @@ public final class VulpeculaAscended {
         NeoForge.EVENT_BUS.addListener(FoxEventHandler::onEntityTick);
 
         ModAttachments.register(modEventBus);
+        ModItems.register(modEventBus);
 
         LOGGER.info("Vulpecula Ascended is loading.");
     }
