@@ -1,6 +1,8 @@
 package com.vulpecula.ascended.event;
 
 import com.vulpecula.ascended.VulpeculaAscended;
+import com.vulpecula.ascended.ai.FoxTrustGoal;
+import com.vulpecula.ascended.ai.FoxTrustConstants;
 import com.vulpecula.ascended.data.FoxData;
 import com.vulpecula.ascended.data.ModAttachments;
 import net.minecraft.network.chat.Component;
@@ -14,13 +16,18 @@ import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.WeakHashMap;
 import java.util.UUID;
 
 /**
- * Handles initialization and the first taming interaction for vanilla foxes.
+ * Handles initialization and taming interactions for vanilla foxes.
  */
 public final class FoxEventHandler {
     private static final double TAMING_RANGE = 16.0D;
+    private static final Set<Fox> FOXES_WITH_TRUST_GOAL =
+            Collections.newSetFromMap(new WeakHashMap<>());
 
     private FoxEventHandler() {
     }
@@ -32,6 +39,12 @@ public final class FoxEventHandler {
 
         if (!(event.getEntity() instanceof Fox fox)) {
             return;
+        }
+
+        if (FOXES_WITH_TRUST_GOAL.add(fox)) {
+            // Priority 2 takes precedence over the vanilla player-avoidance goal (priority 4).
+            // Panic and breeding conditions are checked by the custom goal itself.
+            fox.goalSelector.addGoal(2, new FoxTrustGoal(fox));
         }
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
@@ -123,6 +136,14 @@ public final class FoxEventHandler {
                 || player.distanceToSqr(fox) > TAMING_RANGE * TAMING_RANGE) {
             fox.setData(ModAttachments.FOX_DATA, data.resetTaming());
             VulpeculaAscended.LOGGER.debug("Fox taming progress reset: fox={}", fox.getUUID());
+            return;
+        }
+
+        if (data.familiarityTicks() < FoxTrustConstants.REQUIRED_FAMILIARITY_TICKS) {
+            fox.setData(
+                    ModAttachments.FOX_DATA,
+                    data.withFamiliarityTicks(data.familiarityTicks() + 1)
+            );
         }
     }
 
@@ -144,7 +165,6 @@ public final class FoxEventHandler {
                 || item == Items.COOKED_PORKCHOP
                 || item == Items.MUTTON
                 || item == Items.COOKED_MUTTON
-                || item == Items.COD
                 || item == Items.COOKED_COD
                 || item == Items.SALMON
                 || item == Items.COOKED_SALMON;
