@@ -14,7 +14,7 @@ import java.util.UUID;
  * Makes a tamed fox follow its owner while preserving its vanilla AI.
  */
 public final class FoxFollowOwnerGoal extends Goal {
-    private static final double START_DISTANCE = 4.0D;
+    private static final double OWNER_CONTROL_DISTANCE = 16.0D;
     private static final double STOP_DISTANCE = 2.5D;
     private static final double MAX_FOLLOW_DISTANCE = 64.0D;
     private static final double SPEED = 1.15D;
@@ -39,7 +39,9 @@ public final class FoxFollowOwnerGoal extends Goal {
         }
 
         ServerPlayer candidate = findOwner(data.ownerUuid());
-        if (candidate == null || fox.distanceToSqr(candidate) < START_DISTANCE * START_DISTANCE) {
+        // Keep this goal active near the owner too: otherwise vanilla fox AI can
+        // start avoiding the player immediately after the fox is tamed.
+        if (candidate == null || fox.distanceToSqr(candidate) > OWNER_CONTROL_DISTANCE * OWNER_CONTROL_DISTANCE) {
             return false;
         }
 
@@ -60,7 +62,7 @@ public final class FoxFollowOwnerGoal extends Goal {
                 && !fox.isInLove()
                 && !fox.isPanicking()
                 && fox.getTarget() == null
-                && fox.distanceToSqr(owner) <= MAX_FOLLOW_DISTANCE * MAX_FOLLOW_DISTANCE;
+                && fox.distanceToSqr(owner) <= OWNER_CONTROL_DISTANCE * OWNER_CONTROL_DISTANCE;
     }
 
     @Override
