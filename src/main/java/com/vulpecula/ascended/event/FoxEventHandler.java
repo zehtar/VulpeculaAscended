@@ -40,6 +40,8 @@ public final class FoxEventHandler {
     private static final Set<Fox> FOXES_WITH_GOALS =
             Collections.newSetFromMap(new WeakHashMap<>());
     private static final Map<Fox, Integer> TELEPORT_COOLDOWNS = new WeakHashMap<>();
+    private static final Set<Fox> FOXES_WITH_OWNER_TRUST =
+            Collections.newSetFromMap(new WeakHashMap<>());
 
     private FoxEventHandler() {
     }
@@ -58,6 +60,7 @@ public final class FoxEventHandler {
         }
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
+        ensureOwnerTrusted(fox, data);
         VulpeculaAscended.LOGGER.debug(
                 "Fox attachment ready: uuid={}, tamed={}, behavior={}",
                 fox.getUUID(), data.isTamed(), data.behavior()
@@ -113,7 +116,9 @@ public final class FoxEventHandler {
         }
 
         if (progress >= required) {
-            fox.setData(ModAttachments.FOX_DATA, data.withOwner(playerUuid));
+            FoxData tamedData = data.withOwner(playerUuid);
+            fox.setData(ModAttachments.FOX_DATA, tamedData);
+            ensureOwnerTrusted(fox, tamedData);
             player.displayClientMessage(Component.literal("The fox trusts you now."), true);
             VulpeculaAscended.LOGGER.info("Fox tamed: fox={}, owner={}", fox.getUUID(), playerUuid);
             return;
@@ -169,6 +174,7 @@ public final class FoxEventHandler {
 
         FoxData data = fox.getData(ModAttachments.FOX_DATA);
         if (data.isTamed()) {
+            ensureOwnerTrusted(fox, data);
             tryTeleportToOwner(fox, data);
             return;
         }
@@ -196,6 +202,28 @@ public final class FoxEventHandler {
         if (data.familiarityTicks() < FoxTrustConstants.REQUIRED_FAMILIARITY_TICKS) {
             fox.setData(ModAttachments.FOX_DATA,
                     data.withFamiliarityTicks(data.familiarityTicks() + 1));
+        }
+    }
+
+    /**
+     * Adds the mod owner to vanilla fox trust so vanilla avoidance goals
+     * recognize the owner as a trusted player. Also upgrades existing pets.
+     */
+    private static void ensureOwnerTrusted(final Fox fox, final FoxData data) {
+        if (!data.isTamed() || FOXES_WITH_OWNER_TRUST.contains(fox)) {
+            return;
+        }
+
+        try {
+            fox.addTrustedUUID(UUID.fromString(data.ownerUuid()));
+            FOXES_WITH_OWNER_TRUST.add(fox);
+            VulpeculaAscended.LOGGER.debug(
+                    "Vanilla fox trust synchronized: fox={}, owner={}", fox.getUUID(), data.ownerUuid()
+            );
+        } catch (IllegalArgumentException exception) {
+            VulpeculaAscended.LOGGER.warn(
+                    "Invalid fox owner UUID: fox={}, owner={}", fox.getUUID(), data.ownerUuid()
+            );
         }
     }
 
