@@ -51,7 +51,7 @@ public final class FoxWhistleItem extends Item {
                 called++;
             }
 
-            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME,
+            level.playSound(null, player.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(),
                     SoundSource.PLAYERS, 1.0F, 1.35F);
             serverPlayer.displayClientMessage(
                     Component.literal(called == 0
