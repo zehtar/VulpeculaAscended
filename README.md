@@ -1,25 +1,32 @@
+# Vulpecula Ascended
 
-Installation information
-=======
+A NeoForge mod for Minecraft 1.21.1 focused on making foxes reliable companions without replacing their natural vanilla behavior.
 
-This template repository can be directly cloned to get you started with a new
-mod. Simply create a new repository cloned from this one, by following the
-instructions provided by [GitHub](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-repository-from-a-template).
+## Development environment
 
-Once you have your clone, simply open the repository in the IDE of your choice. The usual recommendation for an IDE is either IntelliJ IDEA or Eclipse.
+- Minecraft: 1.21.1
+- NeoForge: 21.1.268
+- Java: 21
+- Mod ID: `vulpecula_ascended`
 
-If at any point you are missing libraries in your IDE, or you've run into problems you can
-run `gradlew --refresh-dependencies` to refresh the local cache. `gradlew clean` to reset everything 
-{this does not affect your code} and then start the process again.
+## Current status
 
-Mapping Names:
-============
-By default, the MDK is configured to use the official mapping names from Mojang for methods and fields 
-in the Minecraft codebase. These names are covered by a specific license. All modders should be aware of this
-license. For the latest license text, refer to the mapping file itself, or the reference copy here:
-https://github.com/NeoForged/NeoForm/blob/main/Mojang.md
+The repository currently contains the initial mod skeleton. It registers the mod entry point and logs common setup and server startup events. No fox mechanics have been implemented yet.
 
-Additional Resources: 
-==========
-Community Documentation: https://docs.neoforged.net/  
-NeoForged Discord: https://discord.neoforged.net/
+## Build
+
+On Windows:
+
+```powershell
+.\gradlew.bat build
+```
+
+## Run the development client
+
+```powershell
+.\gradlew.bat runClient
+```
+
+## Design direction
+
+The implementation will build on vanilla fox behavior wherever practical. Taming, ownership, commands, variants, breeding, and companion interactions will be added in small, independently testable stages. Server-side game state will remain authoritative; client-side code will be reserved for presentation.
