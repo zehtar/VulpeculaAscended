@@ -1,6 +1,7 @@
 package com.vulpecula.ascended;
 
 import com.mojang.logging.LogUtils;
+import com.vulpecula.ascended.data.ModAttachments;
 import com.vulpecula.ascended.event.FoxEventHandler;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -12,10 +13,6 @@ import org.slf4j.Logger;
 
 /**
  * Main entry point for Vulpecula Ascended.
- *
- * <p>The first development milestone intentionally keeps the mod minimal:
- * it verifies mod loading and the common/server event lifecycle before
- * fox behavior is changed.</p>
  */
 @Mod(VulpeculaAscended.MOD_ID)
 public final class VulpeculaAscended {
@@ -26,6 +23,8 @@ public final class VulpeculaAscended {
         modEventBus.addListener(this::onCommonSetup);
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener(FoxEventHandler::onEntityJoinLevel);
+
+        ModAttachments.register(modEventBus);
 
         LOGGER.info("Vulpecula Ascended is loading.");
     }

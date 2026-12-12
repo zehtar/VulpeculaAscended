@@ -1,15 +1,13 @@
 package com.vulpecula.ascended.event;
 
 import com.vulpecula.ascended.VulpeculaAscended;
+import com.vulpecula.ascended.data.FoxData;
+import com.vulpecula.ascended.data.ModAttachments;
 import net.minecraft.world.entity.animal.Fox;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 /**
- * Temporary integration probe for the vanilla fox entity.
- *
- * <p>This handler is deliberately observational: it confirms that we can
- * detect vanilla foxes on the logical server without replacing the entity
- * or changing any of its AI goals.</p>
+ * Initializes the persistent mod attachment on vanilla foxes.
  */
 public final class FoxEventHandler {
     private FoxEventHandler() {
@@ -24,10 +22,12 @@ public final class FoxEventHandler {
             return;
         }
 
-        VulpeculaAscended.LOGGER.info(
-                "Detected vanilla fox: variant={}, uuid={}",
-                fox.getVariant(),
-                fox.getUUID()
+        FoxData data = fox.getData(ModAttachments.FOX_DATA);
+        VulpeculaAscended.LOGGER.debug(
+                "Fox attachment ready: uuid={}, tamed={}, behavior={}",
+                fox.getUUID(),
+                data.isTamed(),
+                data.behavior()
         );
     }
 }
